@@ -12,6 +12,12 @@ html = html.replace('/*FUNCIONES*/', () => fs.readFileSync(dir('funciones.js'), 
 html = html.replace('<body data-tool="select">', m => m + '\n' + fs.readFileSync(dir('arranque.html'), 'utf8'));
 const tail = html.lastIndexOf('</body>');
 html = html.slice(0, tail) + '<script>' + fs.readFileSync(dir('imprimir.js'), 'utf8') + '</script>\n' + html.slice(tail);
+const end = html.lastIndexOf('</body>');
+html = html.slice(0, end) + '<script>' + fs.readFileSync(dir('tabla.js'), 'utf8') + '</script>\n' + html.slice(end);
+const fin = html.lastIndexOf('</body>');
+html = html.slice(0, fin) + '<script>' + fs.readFileSync(dir('nitidez.js'), 'utf8') + '</script>\n' + html.slice(fin);
+const cierre = html.lastIndexOf('</body>');
+html = html.slice(0, cierre) + '<script>' + fs.readFileSync(dir('linea.js'), 'utf8') + '</script>\n' + html.slice(cierre);
 // Tema visual: estilos al final de la cabecera y su script al final de la página.
 const last = (mark, text) => { const i = html.lastIndexOf(mark); html = html.slice(0, i) + text + html.slice(i); };
 html = html.replace('</head>', () => '<style>' + fs.readFileSync(dir('tema.css'), 'utf8') + '</style>\n</head>');
