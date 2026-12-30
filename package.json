@@ -1,0 +1,16 @@
+{
+  "name": "pdfeditor",
+  "private": true,
+  "scripts": {
+    "build": "node build.js",
+    "start": "node build.js && npm --prefix app start",
+    "dist": "node build.js && npm --prefix app run dist"
+  },
+  "dependencies": {
+    "@tesseract.js-data/spa": "^1.0.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^3.11.174",
+    "tesseract.js": "^5.1.1",
+    "tesseract.js-core": "^5.1.1"
+  }
+}

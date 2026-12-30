@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; connect-src data: blob:; worker-src blob:">
+<title>Editor de PDF</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0d1017;--panel:#151a23;--panel2:#1c2330;--line:#283142;--text:#e6ebf4;--mut:#8b96aa;--acc:#4f8cff;--acc2:#22d3ee}
+body{margin:0;background:radial-gradient(1200px 600px at 60% -10%,#1a2233,var(--bg) 70%) fixed var(--bg);font:13px "Segoe UI Variable","Segoe UI",sans-serif;color:var(--text)}
+::-webkit-scrollbar{width:11px;height:11px}::-webkit-scrollbar-thumb{background:#2c3649;border-radius:8px;border:3px solid var(--bg)}
+header{position:sticky;top:0;left:0;z-index:10;background:#151a23f2;backdrop-filter:blur(12px);border-bottom:1px solid var(--line);box-shadow:0 6px 24px #0006}
+.bar{display:flex;flex-wrap:wrap;align-items:stretch;gap:2px;padding:8px 10px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:14px;font-size:15px;font-weight:700;letter-spacing:.3px}
+.brand i{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font:800 11px "Segoe UI";font-style:normal;color:#061022;box-shadow:0 0 18px #4f8cff66}
+button,select,input{font:inherit;color:var(--text)}
+button,select,input[type=number]{background:var(--panel2);border:1px solid var(--line);border-radius:7px;cursor:pointer;padding:6px 11px}
+button{transition:background .12s,border-color .12s,box-shadow .12s}
+button:hover:not(:disabled){background:#263043;border-color:#3a4760}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc2);outline-offset:1px}
+button:disabled{opacity:.35;cursor:default}
+.tool{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:50px;padding:6px 4px;background:transparent;border-color:transparent;font-size:11.5px;white-space:nowrap}
+.tool svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+button.on{background:#4f8cff26;border-color:var(--acc);color:#cfe0ff;box-shadow:inset 0 -2px 0 var(--acc2)}
+button.main{background:linear-gradient(135deg,#3b7bff,#1fb6d9);border:0;color:#fff;font-weight:600}
+button.main:hover:not(:disabled){background:linear-gradient(135deg,#5a91ff,#2fcbe8);box-shadow:0 0 18px #4f8cff80}
+.sep{width:1px;margin:4px 3px;background:var(--line)}
+.group{display:flex;align-items:center;gap:6px}
+#size{width:54px}
+#font{width:96px}
+@media(max-width:1380px){.brand{font-size:0;gap:0;margin-right:4px}}
+#color{width:34px;height:31px;padding:2px;background:var(--panel2);border:1px solid var(--line);border-radius:7px;cursor:pointer}
+#tabs{display:flex;flex-wrap:wrap;gap:2px;padding:0 14px}
+#tabs:empty{display:none}
+#tabs .tab{display:flex;align-items:center;border:1px solid var(--line);border-bottom:0;border-radius:9px 9px 0 0;background:var(--panel);color:var(--mut)}
+#tabs .tab.on{background:var(--bg);color:var(--text);box-shadow:inset 0 2px 0 var(--acc)}
+#tabs button{border:0;background:none;color:inherit;padding:6px 10px}
+#side{position:fixed;left:0;bottom:30px;width:150px;overflow-y:auto;background:#121721;border-right:1px solid var(--line);padding:12px 0;display:none;z-index:5}
+body.open #side{display:block}
+.bar2{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:0 10px 8px}
+.bar2 button{padding:4px 11px}
+.bar2 #find{margin-left:auto;width:210px;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:5px 10px}
+#findCount{min-width:84px;color:var(--mut)}
+.hit{position:absolute;background:#ffd40059;pointer-events:none;border-radius:2px}
+.hit.now{background:#ff8a0080;outline:2px solid #ff8a00}
+.thumb{margin:0 auto 12px;width:112px;text-align:center}
+.thumb .ops{display:flex;justify-content:center;gap:3px}
+.thumb .ops button{display:inline-block;margin:0;width:26px;padding:1px 0}
+dialog input#range{width:100%;margin:10px 0;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px}
+dialog .choice{display:block;width:100%;margin:8px 0;text-align:left}
+#side button{display:block;margin:0 auto 4px;padding:4px;width:112px;background:transparent;border-color:transparent;color:var(--mut)}
+#side button canvas{display:block;width:100%;border-radius:3px;background:#fff;margin-bottom:4px}
+.thumb.cur>button{border-color:var(--acc);color:var(--text);background:#4f8cff1f}
+#status{position:fixed;left:0;right:0;bottom:0;height:30px;display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--panel);border-top:1px solid var(--line);color:var(--mut);z-index:11;font-size:12px}
+#hint{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status button{padding:0 9px;height:22px}
+#zoomText{min-width:40px;text-align:center}
+#pages{padding:24px 24px 60px;display:flex;flex-direction:column;align-items:center;gap:22px;width:max-content;min-width:100%}
+body.open #pages{padding-left:174px}
+.page{position:relative;background:#fff;color:#000;box-shadow:0 0 0 1px #ffffff14,0 18px 50px #000a;touch-action:none}
+.page canvas{display:block}
+.layer{position:absolute;inset:0}
+.obj{position:absolute;cursor:move;user-select:none}
+.obj.sel{outline:2px dashed #1f6bff}
+.obj img{width:100%;height:100%;display:block;pointer-events:none}
+.obj .txt{white-space:pre;line-height:1.15;outline:none;min-width:12px;min-height:1em}
+.obj .txt[contenteditable=plaintext-only]{cursor:text;user-select:text}
+.handle{position:absolute;right:-7px;bottom:-7px;width:14px;height:14px;background:#1f6bff;border:2px solid #fff;border-radius:50%;cursor:nwse-resize;display:none}
+.obj.sel .handle{display:block}
+.run{position:absolute;cursor:text}
+.run:hover{background:#1f6bff30;outline:1px solid #1f6bff}
+.t{position:absolute;white-space:pre;color:transparent;line-height:1;transform-origin:left top;cursor:text;user-select:text}
+.t::selection{background:#1f6bff55;color:transparent}
+.drag{position:absolute;border:1px dashed #1f6bff;background:#1f6bff22}
+body:not([data-tool=select]):not([data-tool=edit]) .layer{cursor:crosshair}
+body:not([data-tool=select]):not([data-tool=edit]) .obj{pointer-events:none}
+#empty{margin-top:12vh;width:min(520px,90vw);border:1px dashed #3a4760;border-radius:18px;padding:52px 40px;text-align:center;background:#151a2399;color:var(--mut)}
+#empty h2{margin:0 0 8px;color:var(--text);font-size:22px}
+#empty button{margin-top:18px;padding:10px 26px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 30px 80px #000c}
+dialog::backdrop{background:#05070bb3;backdrop-filter:blur(4px)}
+#pad{background:#fff;border-radius:8px;touch-action:none;display:block;margin:12px 0;cursor:crosshair}
+#printArea{display:none}
+@media print{
+  @page{margin:0}
+  body{background:#fff}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block}
+  #printArea img{display:block;width:100vw;height:100vh;object-fit:contain;break-after:page;break-inside:avoid}
+  #printArea img:last-child{break-after:auto}
+}
+</style>
+</head>
+<body data-tool="select">
+<header>
+  <div class="bar">
+    <div class="brand"><i>PDF</i>Editor PDF</div>
+    <button class="tool" id="open"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><span>Abrir</span></button>
+    <span class="sep"></span>
+    <button class="tool" data-tool="select"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg><span>Mover</span></button>
+    <button class="tool" data-tool="edit"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16zM13.5 6.5l4 4"/></svg><span>Cambiar texto</span></button>
+    <button class="tool" id="ocr" title="Para páginas escaneadas"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9h8M8 12h8M8 15h5"/></svg><span>Escaneado</span></button>
+    <button class="tool" data-tool="text"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span>Añadir texto</span></button>
+    <button class="tool" data-tool="cover"><svg viewBox="0 0 24 24"><path d="M4 15l9-10 7 6-8 9H8zM9 10l7 6M12 20h9"/></svg><span>Borrar zona</span></button>
+    <button class="tool" data-tool="copy"><svg viewBox="0 0 24 24"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg><span>Copiar zona</span></button>
+    <button class="tool" id="addImg"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="9" r="1.5"/></svg><span>Imagen</span></button>
+    <button class="tool" id="sign"><svg viewBox="0 0 24 24"><path d="M3 17c3-1 6-12 9-11s-4 11-1 11 3-4 5-4 1 4 5 3M3 21h18"/></svg><span>Firma</span></button>
+    <span class="sep"></span>
+    <div class="group">
+      <input id="size" type="number" min="5" max="120" value="12" title="Tamaño de letra">
+      <select id="font" title="Tipografía"><option value="Arial">Arial</option><option value="'Times New Roman'">Times</option><option value="'Courier New'">Courier</option><option value="Calibri">Calibri</option><option value="Georgia">Georgia</option><option value="Verdana">Verdana</option><option value="Tahoma">Tahoma</option><option value="'Segoe UI'">Segoe UI</option></select>
+      <button id="bold" title="Negrita"><b>N</b></button>
+      <input id="color" type="color" value="#000000" title="Color del texto">
+    </div>
+    <span class="sep"></span>
+    <button class="tool" id="undo" title="Ctrl+Z"><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 016 6"/></svg><span>Deshacer</span></button>
+    <button class="tool" id="del" title="Supr"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span>Eliminar</span></button>
+    <span style="flex:1"></span>
+    <button id="print" class="tool" title="Ctrl+P"><svg viewBox="0 0 24 24"><path d="M7 9V3h10v6M7 17H4v-7a1 1 0 011-1h14a1 1 0 011 1v7h-3M7 14h10v7H7z"/></svg><span>Imprimir</span></button>
+    <button id="save" class="main tool" disabled><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5zM8 3v6h7V3M8 21v-7h8v7"/></svg><span>Guardar copia</span></button>
+  </div>
+  <div class="bar2">
+    <button id="join" title="Añadir otros PDF al final de este">Unir PDF</button>
+    <button id="split" title="Separar páginas">Dividir</button>
+    <button id="compress">Comprimir</button>
+    <button id="excel">Exportar a Excel</button>
+    <input id="find" type="text" placeholder="Buscar (Ctrl+F)">
+    <button id="findPrev" title="Anterior">↑</button><button id="findNext" title="Siguiente">↓</button><span id="findCount"></span>
+  </div>
+  <div id="tabs"></div>
+</header>
+<aside id="side"></aside>
+<div id="printArea"></div>
+<footer id="status"><span id="hint"></span><span id="pageText"></span><button id="zoomOut" title="Alejar">−</button><span id="zoomText">100%</span><button id="zoomIn" title="Acercar">+</button></footer>
+<main id="pages"><div id="empty"><h2>Arrastra aquí tus PDF</h2><p>Tus documentos no salen de esta computadora.</p><button class="main" id="openBig">Abrir archivos</button></div></main>
+<input id="filePdf" type="file" accept="application/pdf,.pdf" multiple hidden>
+<input id="fileImg" type="file" accept="image/*" hidden>
+<input id="fileSig" type="file" accept="image/*" hidden>
+<input id="fileJoin" type="file" accept="application/pdf,.pdf" multiple hidden>
+<dialog id="splitBox">
+  <b>Dividir</b><br><span id="splitInfo"></span><br>
+  <input id="range" type="text">
+  <button id="splitSome" class="main">Separar estas páginas</button>
+  <button id="splitAll">Una por una</button>
+  <button id="splitClose">Cancelar</button>
+</dialog>
+<dialog id="zipBox">
+  <b>Comprimir</b><br><span id="sizeInfo"></span><br>Las páginas se convierten en imagen: el texto se verá, pero habrá que reconocerlo para copiarlo.
+  <button class="choice" data-dpi="150" data-q="0.78">Buena calidad (para imprimir)</button>
+  <button class="choice" data-dpi="110" data-q="0.65">Media (para correo o WhatsApp)</button>
+  <button class="choice" data-dpi="80" data-q="0.5">La más liviana</button>
+  <button id="zipClose">Cancelar</button>
+</dialog>
+<dialog id="sigBox">
+  <b>Firma</b><br>Dibújala con el ratón o carga una foto (el fondo blanco se quita solo).
+  <canvas id="pad" width="500" height="200"></canvas>
+  <button id="sigUse" class="main">Usar dibujo</button>
+  <button id="sigLoad">Cargar foto</button>
+  <button id="sigClear">Limpiar</button>
+  <button id="sigClose">Cancelar</button>
+</dialog>
+
+<script type="text/plain" id="ocrCore">/*OCRCORE*/</script>
+<script type="text/plain" id="ocrWorker">/*OCRWORKER*/</script>
+<script type="text/plain" id="ocrLang">/*OCRLANG*/</script>
+<script>/*TESS*/</script>
+<script>/*PDFJS*/</script>
+<script>/*WORKER*/</script>
+<script>/*PDFLIB*/</script>
+<script>
+const $ = s => document.querySelector(s);
+const host = $('#pages'), emptyBox = $('#empty');
+let pdf = null, bytes = null, name = 'documento.pdf', zoom = 1.3;
+let ocrCache = new Map(), ocrEngine = null, ocrBusy = false;
+let pages = [], objs = [], history = [], sel = null, clip = null, nextId = 1, dirty = false;
+
+const HINTS = {
+  select: 'Selecciona texto y pulsa Ctrl+C, o haz clic en un espacio en blanco de una casilla para copiarla entera. Arrastra para mover; el círculo azul cambia el tamaño. Doble clic en un texto añadido para escribir. Ctrl+V pega imágenes.',
+  edit: 'Haz clic en una línea, o arrastra un recuadro sobre varias para cambiarlas juntas.',
+  text: 'Haz clic donde quieras escribir.',
+  cover: 'Arrastra un rectángulo sobre lo que quieres borrar.',
+  copy: 'Arrastra un rectángulo sobre una foto o zona. Luego pulsa Ctrl+V para pegarla.'
+};
+function setTool(t) {
+  document.body.dataset.tool = t;
+  document.querySelectorAll('[data-tool]').forEach(b => b.tagName === 'BUTTON' && b.classList.toggle('on', b.dataset.tool === t));
+  $('#hint').textContent = HINTS[t];
+  select(null); draw();
+  if (t === 'edit' && pages.length && !visiblePage().runs.length) recognize(visiblePage());
+}
+
+async function engine() {
+  if (!ocrEngine) {
+    const code = $('#ocrCore').textContent + '\n' + $('#ocrWorker').textContent;
+    const workerPath = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    const data = Uint8Array.from(atob($('#ocrLang').textContent.trim()), c => c.charCodeAt(0));
+    ocrEngine = Tesseract.createWorker([{ code: 'spa', data }], 1, { workerPath, workerBlobURL: false, cacheMethod: 'none' });
+  }
+  return ocrEngine;
+}
+async function recognize(p) {
+  if (ocrBusy || ocrCache.has(p.n)) return;
+  ocrBusy = true;
+  const doc = pdf;
+  $('#hint').textContent = 'Reconociendo el texto de la página ' + p.n + '… puede tardar unos segundos.';
+  try {
+    const k = 2.5, canvas = await renderCanvas(await doc.getPage(p.n), k);
+    const { data } = await (await engine()).recognize(canvas);
+    if (doc !== pdf) return;
+    const runs = data.lines.filter(l => l.text.trim() && l.confidence > 30).map(l => {
+      const { x0, y0, x1, y1 } = l.bbox;
+      const str = l.text.trim(), m = document.createElement("canvas").getContext("2d");
+      m.font = "100px Arial";
+      // El tamaño de letra se calcula por el ancho de la línea original.
+      const size = Math.min(1.5 * (y1 - y0), Math.max(0.8 * (y1 - y0), (x1 - x0) * 100 / m.measureText(str).width)) / k;
+      const base = (l.baseline.y0 + l.baseline.y1) / 2 / k;
+      return { str, x: x0 / k - 1.5, y: y0 / k - 1.5, w: (x1 - x0) / k + 3, h: (y1 - y0) / k + 3, size, ty: base - 0.935 * size, tx: x0 / k, family: "sans-serif" };
+    });
+    ocrCache.set(p.n, runs);
+    // Los cambios ya hechos apuntaban a la lista anterior.
+    objs.forEach(o => { if (o.page === p.n) delete o.runs; });
+    const current = pages[p.n - 1];
+    current.runs = runs;
+    if (!document.activeElement.isContentEditable) draw();
+    $('#hint').textContent = runs.length ? 'Listo. Haz clic en la línea que quieres cambiar y revisa lo reconocido.' : 'No se reconoció texto. Usa «Borrar zona» y «Añadir texto».';
+  } catch (e) {
+    ocrEngine = null;
+    console.error(e);
+    $('#hint').textContent = 'No se pudo reconocer el texto: ' + (e.message || e);
+  } finally { ocrBusy = false; }
+}
+const snapshot = () => { history.push(JSON.stringify(objs)); if (history.length > 40) history.shift(); dirty = true; };
+
+let docs = [], current = null, renderTurn = 0;
+function keep() { if (current) Object.assign(current, { pdf, bytes, name, objs, history, ocrCache, dirty, scroll: scrollY }); }
+async function show(d) {
+  document.activeElement.blur();
+  keep(); current = d; sel = null;
+  drawTabs();
+  if (!d) { pdf = null; pages = []; objs = []; history = []; dirty = false; host.textContent = ''; host.append(emptyBox); $('#save').disabled = true; thumbs(); return; }
+  ({ pdf, bytes, name, objs, history, ocrCache, dirty } = d);
+  await render();
+  $('#save').disabled = false;
+  setTool('select');
+  scrollTo(0, d.scroll || 0);
+  autoOcr();
+}
+function drawTabs() {
+  const bar = $('#tabs'); bar.textContent = '';
+  for (const d of docs) {
+    const tab = document.createElement('div'); tab.className = 'tab' + (d === current ? ' on' : '');
+    const open = document.createElement('button'); open.textContent = d.name; open.onclick = () => d !== current && show(d);
+    const close = document.createElement('button'); close.textContent = '×'; close.title = 'Cerrar';
+    close.onclick = async () => {
+      document.activeElement.blur(); keep();
+      if (d.dirty && !confirm('«' + d.name + '» tiene cambios sin guardar. ¿Cerrarlo?')) return;
+      docs = docs.filter(x => x !== d);
+      if (d === current) { current = null; await show(docs[docs.length - 1] || null); } else drawTabs();
+    };
+    tab.append(open, close); bar.append(tab);
+  }
+}
+async function load(...files) {
+  let last = null;
+  for (const file of files) {
+    try {
+      const data = new Uint8Array(await file.arrayBuffer());
+      const doc = await pdfjsLib.getDocument({ data: data.slice(), isEvalSupported: false }).promise;
+      last = { pdf: doc, bytes: data, name: file.name, objs: [], history: [], ocrCache: new Map(), dirty: false };
+      docs.push(last);
+    } catch (e) {
+      alert(file.name + ': ' + (e.name === 'PasswordException' ? 'tiene contraseña y no se puede abrir aquí.' : 'no se pudo abrir (' + e.message + ')'));
+    }
+  }
+  if (last) await show(last);
+}
+
+async function renderCanvas(page, scale) {
+  const vp = page.getViewport({ scale });
+  const c = document.createElement('canvas');
+  c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+  await page.render({ canvasContext: c.getContext('2d'), viewport: vp, intent: 'print' }).promise;
+  return c;
+}
+
+async function render() {
+  const turn = ++renderTurn;
+  host.textContent = ''; pages = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const page = await pdf.getPage(n);
+    const vp = page.getViewport({ scale: zoom });
+    const el = document.createElement('div'); el.className = 'page';
+    el.style.width = vp.width + 'px'; el.style.height = vp.height + 'px';
+    const canvas = await renderCanvas(page, zoom * 1.5);
+    canvas.style.width = '100%'; canvas.style.height = '100%';
+    const layer = document.createElement('div'); layer.className = 'layer';
+    if (turn !== renderTurn) return;
+    el.append(canvas, layer); host.append(el);
+    const content = await page.getTextContent();
+    await readFonts(page, content);
+    const runs = content.items.filter(i => i.str.trim()).map(i => {
+      const m = pdfjsLib.Util.transform(vp.transform, i.transform);
+      const h = Math.hypot(m[2], m[3]);
+      return { str: i.str, orig: i.fontName, base: m[5] / zoom, pw: i.width, x: m[4] / zoom, y: (m[5] - h * 0.85) / zoom, w: i.width, h: h * 1.1 / zoom,
+               size: h / zoom, family: (content.styles[i.fontName] || {}).fontFamily || 'sans-serif',
+               flat: Math.abs(m[1]) < 0.01 };
+    }).filter(r => r.flat);
+    if (ocrCache.has(n)) runs.splice(0, runs.length, ...ocrCache.get(n));
+    const p = { n, el, layer, canvas, runs, w: vp.width / zoom, h: vp.height / zoom };
+    pages.push(p);
+    layer.addEventListener('pointerdown', e => down(e, p));
+  }
+  draw();
+  thumbs();
+}
+
+// Tipografía original: pdf.js la carga en el navegador con el nombre interno del PDF.
+const fontInfo = {};
+const meter = document.createElement('canvas').getContext('2d');
+async function readFonts(page, content) {
+  const ops = await page.getOperatorList({ intent: 'print' });
+  let id = null;
+  ops.fnArray.forEach((fn, i) => {
+    const a = ops.argsArray[i];
+    if (fn === pdfjsLib.OPS.setFont) id = a[0];
+    if (fn !== pdfjsLib.OPS.showText || !id || !page.commonObjs.has(id)) return;
+    const f = page.commonObjs.get(id);
+    const info = fontInfo[f.loadedName] ||= { name: f.name || '', embedded: !f.missingFile && !f.isType3Font, map: new Map() };
+    for (const g of a[0]) if (g && g.unicode) info.map.set(g.unicode, g.fontChar);
+  });
+}
+function localFont(n) {
+  const family = /calibri|carlito/i.test(n) ? 'Calibri' : /courier|mono|consol/i.test(n) ? "'Courier New'" : /times|roman|cambria|garamond/i.test(n) && !/sans/i.test(n) ? "'Times New Roman'" : /georgia/i.test(n) ? "Georgia" : /verdana/i.test(n) ? 'Verdana' : /tahoma/i.test(n) ? 'Tahoma' : /segoe/i.test(n) ? "'Segoe UI'" : 'Arial';
+  return { family, bold: /bold|black|heavy|,b$/i.test(n), italic: /italic|oblique/i.test(n) };
+}
+const css = (o, part, px) => `${part.original || !o.italic ? 'normal' : 'italic'} ${!part.original && o.bold ? 700 : 400} ${px}px ${part.original ? '"' + o.orig + '", ' : ''}${o.font}`;
+// Divide una línea en tramos: letras que la tipografía original tiene y letras que no.
+function parts(o, line) {
+  const info = o.orig && fontInfo[o.orig], out = [];
+  for (const ch of line) {
+    const code = info && info.embedded && ch.trim() ? info.map.get(ch) : undefined;
+    const original = code !== undefined, last = out[out.length - 1];
+    if (last && last.original === original) last.s += original ? code : ch;
+    else out.push({ original, s: original ? code : ch });
+  }
+  return out;
+}
+function metrics(o, size) {
+  meter.font = css(o, { original: !!o.orig }, size);
+  const m = meter.measureText('Hg');
+  return (size * (o.lh || 1.15) - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent;
+}
+const lineWidth = (o, line, size) => parts(o, line).reduce((w, q) => { meter.font = css(o, q, size); return w + meter.measureText(q.s).width; }, 0);
+
+// Color de las letras: el tono de la zona que más se diferencia del fondo.
+function inkColor(p, r, bg) {
+  const k = p.canvas.width / p.w, b = bg.match(/\d+/g).map(Number);
+  const x = Math.max(0, Math.floor(r.x * k)), y = Math.max(0, Math.floor(r.y * k));
+  const w = Math.max(1, Math.min(p.canvas.width - x, Math.ceil(r.w * k))), h = Math.max(1, Math.min(p.canvas.height - y, Math.ceil(r.h * k)));
+  const d = p.canvas.getContext('2d').getImageData(x, y, w, h).data, all = [];
+  for (let q = 0; q < d.length; q += 4) all.push([Math.abs(d[q] - b[0]) + Math.abs(d[q + 1] - b[1]) + Math.abs(d[q + 2] - b[2]), d[q], d[q + 1], d[q + 2]]);
+  all.sort((a, c) => c[0] - a[0]);
+  if (!all.length || all[0][0] < 40) return '#000000';
+  const top = all.filter(v => v[0] > all[0][0] * 0.85);
+  return '#' + [1, 2, 3].map(i => Math.round(top.reduce((t, v) => t + v[i], 0) / top.length).toString(16).padStart(2, '0')).join('');
+}
+
+// Las posiciones se guardan sin zoom; al dibujar se multiplican.
+function layout() {
+  const head = document.querySelector('header').offsetHeight;
+  $('#side').style.top = head + 'px';
+  $('#zoomText').textContent = Math.round(zoom * 100 / 1.3) + '%';
+  markPage();
+}
+function markPage() {
+  if (!pages.length) return void ($('#pageText').textContent = '');
+  const n = visiblePage().n;
+  $('#pageText').textContent = 'Página ' + n + ' de ' + pages.length;
+  [...$('#side').children].forEach((b, i) => b.classList.toggle('cur', i === n - 1));
+}
+function thumbs() {
+  const side = $('#side'); side.textContent = '';
+  document.body.classList.toggle('open', pages.length > 0);
+  for (const p of pages) {
+    const b = document.createElement('button'), c = document.createElement('canvas');
+    c.width = 208; c.height = Math.round(208 * p.h / p.w);
+    c.getContext('2d').drawImage(p.canvas, 0, 0, c.width, c.height);
+    b.append(c, String(p.n));
+    b.onclick = () => scrollTo({ top: p.el.getBoundingClientRect().top + scrollY - document.querySelector('header').offsetHeight - 12, behavior: 'smooth' });
+    const item = document.createElement('div'), ops = document.createElement('div');
+    item.className = 'thumb'; ops.className = 'ops'; item.draggable = true;
+    for (const [label, title, run] of [['↑', 'Subir', () => movePage(p.n, p.n - 1)], ['↓', 'Bajar', () => movePage(p.n, p.n + 1)], ['⟳', 'Girar', () => rotatePage(p.n)], ['×', 'Quitar página', () => deletePage(p.n)]]) {
+      const x = document.createElement('button'); x.textContent = label; x.title = title; x.onclick = run; ops.append(x);
+    }
+    item.ondragstart = e => e.dataTransfer.setData('text/page', String(p.n));
+    item.ondrop = e => { const from = +e.dataTransfer.getData('text/page'); if (from) { e.preventDefault(); e.stopPropagation(); movePage(from, p.n); } };
+    item.append(b, ops); side.append(item);
+  }
+  layout();
+}
+addEventListener('scroll', markPage, { passive: true });
+addEventListener('resize', layout);
+
+function draw() {
+  const tool = document.body.dataset.tool;
+  for (const p of pages) {
+    p.layer.textContent = '';
+    if (tool === 'select') textLayer(p);
+    for (const o of objs.filter(o => o.page === p.n)) p.layer.append(makeEl(o));
+    if (tool === 'edit') for (const r of p.runs) {
+      if (objs.some(o => o.page === p.n && o.runs && o.runs.includes(p.runs.indexOf(r)))) continue;
+      const d = document.createElement('div'); d.className = 'run';
+      place(d, r);
+      p.layer.append(d);
+    }
+  }
+  if (typeof refreshHits === 'function') refreshHits();
+}
+const covered = (p, i) => objs.some(o => o.page === p.n && o.runs && o.runs.includes(i));
+function textLayer(p) {
+  p.runs.map((r, i) => [r, i]).filter(([, i]) => !covered(p, i)).sort(([a], [b]) => a.y - b.y || a.x - b.x).forEach(([r]) => {
+    const s = document.createElement('span'); s.className = 't'; s.textContent = r.str; s.run = r; s.page = p.n;
+    const px = r.h * zoom * 0.9;
+    meter.font = px + 'px sans-serif';
+    const w = meter.measureText(r.str).width;
+    Object.assign(s.style, { left: r.x * zoom + 'px', top: r.y * zoom + 'px', font: px + 'px sans-serif', lineHeight: r.h * zoom + 'px', transform: w ? 'scaleX(' + r.w * zoom / w + ')' : '' });
+    p.layer.append(s);
+  });
+}
+// Junta los trozos en líneas; las columnas separadas van con tabulación (se pegan en celdas en Excel).
+function joinText(items) {
+  const lines = [];
+  for (const it of [...items].sort((a, b) => a.page - b.page || a.y - b.y)) {
+    const line = lines.find(l => l[0].page === it.page && Math.abs(l[0].y - it.y) < l[0].h * 0.5);
+    line ? line.push(it) : lines.push([it]);
+  }
+  return lines.map(l => l.sort((a, b) => a.x - b.x).reduce((t, it, i) => {
+    const gap = i ? it.x - l[i - 1].x - l[i - 1].w : 0;
+    return t + (!i ? '' : gap > it.size * 1.5 ? '\t' : gap > it.size * 0.15 && !/\s$/.test(t) && !/^\s/.test(it.str) ? ' ' : '') + it.str;
+  }, '')).join('\n');
+}
+// Casillas: se buscan las líneas del recuadro en la página dibujada.
+function cellAt(p, x, y) {
+  const W = p.canvas.width, H = p.canvas.height, k = W / p.w;
+  const d = p.pix ||= p.canvas.getContext('2d').getImageData(0, 0, W, H).data;
+  const dark = (i, j) => { const q = (j * W + i) * 4; return i >= 0 && j >= 0 && i < W && j < H && 0.3 * d[q] + 0.59 * d[q + 1] + 0.11 * d[q + 2] < 200; };
+  // Es línea si el trazo oscuro sigue más de lo que mide una letra.
+  const long = (i, j, dx, dy, min) => {
+    if (!dark(i, j)) return false;
+    let n = 1;
+    for (const way of [1, -1]) for (let t = 1; n < min && dark(i + way * t * dx, j + way * t * dy); t++) n++;
+    return n >= min;
+  };
+  const cx = Math.round(x * k), cy = Math.round(y * k);
+  const find = (dx, dy) => {
+    for (let i = cx, j = cy; i >= 0 && j >= 0 && i < W && j < H; i += dx, j += dy)
+      if (dx ? long(i, j, 0, 1, 10.5 * k) : long(i, j, 1, 0, 24 * k)) return (dx ? i : j) / k;
+    return null;
+  };
+  const l = find(-1, 0), r = find(1, 0), t = find(0, -1), b = find(0, 1);
+  return [l, r, t, b].includes(null) ? null : { l, r, t, b };
+}
+const inCell = (c, q) => { const x = q.x + q.w / 2, y = q.y + q.h / 2; return x > c.l && x < c.r && y > c.t && y < c.b; };
+// Al seleccionar texto de una casilla, el de las demás queda fuera.
+function lockCell(p, run) {
+  const c = cellAt(p, run.x + run.w / 2, run.y + run.h / 2);
+  for (const s of document.querySelectorAll('.t')) s.style.userSelect = c && !(s.page === p.n && inCell(c, s.run)) ? 'none' : 'text';
+}
+
+function boxCopy(p, s, at) {
+  const g = document.createElement('div'); g.className = 'drag';
+  let r = { ...s, w: 0, h: 0 };
+  getSelection().removeAllRanges(); p.layer.append(g);
+  drag(ev => {
+    const c = at(ev);
+    r = { x: Math.min(s.x, c.x), y: Math.min(s.y, c.y), w: Math.abs(c.x - s.x), h: Math.abs(c.y - s.y) };
+    place(g, r);
+  }, async () => {
+    g.remove();
+    const click = r.w < 4 && r.h < 4;
+    let cell = click ? cellAt(p, s.x, s.y) : cellAt(p, r.x + r.w / 2, r.y + r.h / 2);
+    // Un recuadro mucho mayor que la casilla abarca varias a propósito.
+    if (cell && !click && r.w * r.h > 1.8 * (cell.r - cell.l) * (cell.b - cell.t)) cell = null;
+    if (click && !cell) return;
+    const inBox = q => q.x + q.w / 2 >= r.x && q.x + q.w / 2 <= r.x + r.w && q.y + q.h / 2 >= r.y && q.y + q.h / 2 <= r.y + r.h;
+    const picked = p.runs.filter((q, i) => !covered(p, i) && (cell ? inCell(cell, q) : inBox(q)));
+    if (!picked.length) return;
+    const text = joinText(picked.map(q => ({ ...q, page: p.n })));
+    try { await navigator.clipboard.writeText(text); clip = null; $('#hint').textContent = 'Copiado: ' + text.replace(/\s+/g, ' '); }
+    catch (e) { $('#hint').textContent = 'No se pudo copiar: ' + e.message; }
+  });
+}
+addEventListener('copy', e => {
+  const sel = getSelection();
+  if (sel.isCollapsed || document.activeElement.isContentEditable) return;
+  const range = sel.getRangeAt(0), items = [];
+  for (const s of document.querySelectorAll('.t')) {
+    if (!range.intersectsNode(s) || s.style.userSelect === 'none') continue;
+    const node = s.firstChild;
+    const str = s.run.str.slice(range.startContainer === node ? range.startOffset : 0, range.endContainer === node ? range.endOffset : s.run.str.length);
+    if (str) items.push({ ...s.run, str, page: s.page });
+  }
+  if (!items.length) return;
+  e.preventDefault(); clip = null;
+  e.clipboardData.setData('text/plain', joinText(items));
+});
+// Las páginas escaneadas se reconocen solas al abrir.
+let autoBusy = false;
+async function autoOcr() {
+  if (autoBusy) return;
+  autoBusy = true;
+  const tried = new Set();
+  for (;;) {
+    const p = pages.find(p => !p.runs.length && !ocrCache.has(p.n) && !tried.has(pdf.fingerprints[0] + p.n));
+    if (!p || ocrBusy) break;
+    tried.add(pdf.fingerprints[0] + p.n);
+    await recognize(p);
+  }
+  autoBusy = false;
+}
+
+function place(d, o) {
+  d.style.left = o.x * zoom + 'px'; d.style.top = o.y * zoom + 'px';
+  if (o.w != null) d.style.width = o.w * zoom + 'px';
+  if (o.h != null) d.style.height = o.h * zoom + 'px';
+}
+function makeEl(o) {
+  const d = document.createElement('div');
+  d.className = 'obj' + (o === sel ? ' sel' : ''); d.dataset.id = o.id;
+  place(d, o.type === 'text' ? { x: o.x, y: o.y } : o);
+  if (o.type === 'cover') d.style.background = o.fill;
+  if (o.type === 'img') { const i = new Image(); i.src = o.src; d.append(i); }
+  if (o.type === 'text') {
+    const t = document.createElement('div'); t.className = 'txt';
+    o.text.split('\n').forEach((line, i) => {
+      if (i) t.append('\n');
+      for (const q of parts(o, line)) {
+        const span = document.createElement('span'); span.textContent = q.s;
+        span.style.font = css(o, q, o.size * zoom); t.append(span);
+      }
+    });
+    t.dataset.text = o.text;
+    Object.assign(t.style, { font: css(o, { original: !!o.orig }, o.size * zoom), lineHeight: o.lh || 1.15, color: o.color, transform: `scaleX(${o.sx || 1})`, transformOrigin: 'left' });
+    d.append(t);
+  }
+  const h = document.createElement('div'); h.className = 'handle'; d.append(h);
+  d.addEventListener('dblclick', () => o.type === 'text' && editText(o));
+  return d;
+}
+const elOf = o => document.querySelector(`.obj[data-id="${o.id}"]`);
+
+function select(o) {
+  sel = o;
+  document.querySelectorAll('.obj').forEach(d => d.classList.toggle('sel', !!o && d.dataset.id == o.id));
+  if (o && o.type === 'text') {
+    $('#size').value = Math.round(o.size); $('#font').value = o.font; $('#color').value = o.color;
+  }
+  $('#bold').classList.toggle('on', !!(o && o.bold));
+}
+
+function editText(o) {
+  const t = elOf(o).querySelector('.txt');
+  const before = JSON.stringify(objs);
+  t.textContent = o.text; t.contentEditable = 'plaintext-only'; t.focus();
+  getSelection().selectAllChildren(t);
+  t.addEventListener('blur', () => {
+    const value = t.innerText.replace(/\n$/, '');
+    t.contentEditable = 'false';
+    if (value !== o.text) { history.push(before); dirty = true; o.text = value; }
+    if (!o.text && !o.runs) { objs = objs.filter(x => x !== o); sel = null; }
+    draw();
+  }, { once: true });
+}
+
+// Color de fondo: el tono más repetido en el borde de la zona.
+function background(p, r) {
+  const k = p.canvas.width / p.w, ctx = p.canvas.getContext('2d');
+  const x = Math.max(0, Math.floor(r.x * k) - 2), y = Math.max(0, Math.floor(r.y * k) - 2);
+  const w = Math.max(1, Math.min(p.canvas.width - x, Math.ceil(r.w * k) + 4));
+  const h = Math.max(1, Math.min(p.canvas.height - y, Math.ceil(r.h * k) + 4));
+  const d = ctx.getImageData(x, y, w, h).data, count = new Map();
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (i > 1 && i < w - 2 && j > 1 && j < h - 2) continue;
+    const q = (j * w + i) * 4, key = `rgb(${d[q]},${d[q + 1]},${d[q + 2]})`;
+    count.set(key, (count.get(key) || 0) + 1);
+  }
+  return [...count].sort((a, b) => b[1] - a[1])[0][0];
+}
+
+// Une los fragmentos de una misma línea, de arriba abajo y de izquierda a derecha.
+function toLines(runs) {
+  const lines = [];
+  for (const r of [...runs].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const line = lines.find(l => Math.abs(l[0].y - r.y) < l[0].h * 0.5);
+    line ? line.push(r) : lines.push([r]);
+  }
+  return lines.map(l => {
+    l.sort((a, b) => a.x - b.x);
+    const first = l[0], x = first.x, y = Math.min(...l.map(r => r.y));
+    const str = l.reduce((t, r, i) => {
+      const gap = i && r.x - l[i - 1].x - l[i - 1].w > r.size * 0.15 && !/\s$/.test(t) && !/^\s/.test(r.str);
+      return t + (gap ? ' ' : '') + r.str;
+    }, '');
+    const w = Math.max(...l.map(r => r.x + r.w)) - x;
+    return { ...first, str, x, y, w, h: Math.max(...l.map(r => r.y + r.h)) - y, pw: first.pw && w };
+  });
+}
+function replaceRuns(p, picked) {
+  snapshot();
+  const lines = toLines(picked), r = lines[0];
+  const covers = lines.map(l => ({ id: nextId++, page: p.n, type: 'cover', x: l.x - 0.5, y: l.y - 0.5, w: l.w + 1, h: l.h + 1, fill: background(p, l) }));
+  const info = r.orig && fontInfo[r.orig], look = localFont(info ? info.name : r.family || '');
+  const text = { id: nextId++, page: p.n, type: 'text', x: r.tx ?? r.x, y: 0, size: r.size, font: look.family, bold: look.bold, italic: look.italic,
+    orig: info && info.embedded ? r.orig : null, color: inkColor(p, r, covers[0].fill), text: lines.map(l => l.str).join('\n'), runs: picked.map(q => p.runs.indexOf(q)), sx: 1 };
+  const baseOf = l => l.base ?? (l.ty != null ? l.ty + 0.935 * l.size : l.y + 0.85 * l.size);
+  if (lines.length > 1) text.lh = (baseOf(lines[lines.length - 1]) - baseOf(r)) / (lines.length - 1) / r.size;
+  text.y = baseOf(r) - metrics(text, r.size);
+  if (r.pw) { const w = lineWidth(text, r.str, r.size); if (w) text.sx = Math.min(1.25, Math.max(0.75, r.pw / w)); }
+  objs.push(...covers, text);
+  setTool('select'); select(text); editText(text);
+}
+
+function down(e, p) {
+  const tool = document.body.dataset.tool;
+  const box = p.el.getBoundingClientRect();
+  const at = ev => ({ x: Math.min(p.w, Math.max(0, (ev.clientX - box.left) / zoom)), y: Math.min(p.h, Math.max(0, (ev.clientY - box.top) / zoom)) });
+  const s = at(e);
+  if (tool === 'select') {
+    const d = e.target.closest('.obj');
+    if (!d) {
+      select(null);
+      if (e.target.classList.contains('t')) lockCell(p, e.target.run);
+      else { e.preventDefault(); boxCopy(p, s, at); }
+      return;
+    }
+    const o = objs.find(x => x.id == d.dataset.id);
+    if (e.target.isContentEditable) return;
+    e.preventDefault(); document.activeElement.blur();
+    const resize = e.target.classList.contains('handle');
+    select(o);
+    const start = { ...o }, before = JSON.stringify(objs), rect = elOf(o).getBoundingClientRect();
+    let moved = false;
+    drag(ev => {
+      const c = at(ev), dx = c.x - s.x, dy = c.y - s.y;
+      if (!moved && Math.hypot(dx, dy) < 2) return;
+      moved = true;
+      if (!resize) { o.x = start.x + dx; o.y = start.y + dy; }
+      else if (o.type === 'text') o.size = Math.max(5, start.size * (1 + dy * zoom / rect.height));
+      else {
+        o.w = Math.max(6, start.w + dx);
+        o.h = o.type === 'img' && !ev.shiftKey ? o.w * start.h / start.w : Math.max(6, start.h + dy);
+      }
+      elOf(o).replaceWith(makeEl(o));
+    }, () => { if (moved) { history.push(before); dirty = true; } });
+    return;
+  }
+  e.preventDefault();
+  if (tool === 'edit') {
+    const g = document.createElement('div'); g.className = 'drag'; p.layer.append(g);
+    let r = { ...s, w: 0, h: 0 };
+    drag(ev => {
+      const c = at(ev);
+      r = { x: Math.min(s.x, c.x), y: Math.min(s.y, c.y), w: Math.abs(c.x - s.x), h: Math.abs(c.y - s.y) };
+      place(g, r);
+    }, () => {
+      g.remove();
+      const free = p.runs.filter((q, i) => !objs.some(o => o.page === p.n && o.runs && o.runs.includes(i)));
+      const click = r.w < 4 && r.h < 4;
+      const picked = free.filter(q => click
+        ? s.x >= q.x && s.x <= q.x + q.w && s.y >= q.y && s.y <= q.y + q.h
+        : q.x < r.x + r.w && q.x + q.w > r.x && q.y + q.h / 2 >= r.y && q.y + q.h / 2 <= r.y + r.h);
+      if (picked.length) replaceRuns(p, click ? picked.slice(0, 1) : picked);
+    });
+  } else if (tool === 'text') {
+    snapshot();
+    const o = { id: nextId++, page: p.n, type: 'text', x: s.x, y: s.y - +$('#size').value / 2, size: +$('#size').value, font: $('#font').value, bold: false, color: $('#color').value, text: '' };
+    objs.push(o); setTool('select'); select(o); editText(o);
+  } else if (tool === 'cover' || tool === 'copy') {
+    const g = document.createElement('div'); g.className = 'drag'; p.layer.append(g);
+    let r = { ...s, w: 0, h: 0 };
+    drag(ev => {
+      const c = at(ev);
+      r = { x: Math.min(s.x, c.x), y: Math.min(s.y, c.y), w: Math.abs(c.x - s.x), h: Math.abs(c.y - s.y) };
+      place(g, r);
+    }, () => {
+      g.remove();
+      if (r.w < 3 || r.h < 3) return;
+      if (tool === 'cover') {
+        snapshot();
+        const o = { id: nextId++, page: p.n, type: 'cover', ...r, fill: background(p, r) };
+        objs.push(o); setTool('select'); select(o);
+      } else copyArea(p, r);
+    });
+  }
+}
+function drag(move, up) {
+  const end = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); up(); };
+  addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+}
+
+const loadImage = src => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('imagen no válida')); i.src = src; });
+
+async function paint(canvas, list, k) {
+  const ctx = canvas.getContext('2d');
+  for (const o of list) {
+    if (o.type === 'cover') { ctx.fillStyle = o.fill; ctx.fillRect(o.x * k, o.y * k, o.w * k, o.h * k); }
+    if (o.type === 'img') ctx.drawImage(await loadImage(o.src), o.x * k, o.y * k, o.w * k, o.h * k);
+    if (o.type === 'text') {
+      ctx.fillStyle = o.color; ctx.textBaseline = 'alphabetic';
+      const line = o.size * (o.lh || 1.15), base = metrics(o, o.size);
+      o.text.split('\n').forEach((t, i) => {
+        ctx.save(); ctx.translate(o.x * k, (o.y + base + i * line) * k); ctx.scale(o.sx || 1, 1);
+        let x = 0;
+        for (const q of parts(o, t)) { ctx.font = css(o, q, o.size * k); ctx.fillText(q.s, x, 0); x += ctx.measureText(q.s).width; }
+        ctx.restore();
+      });
+    }
+  }
+}
+
+async function copyArea(p, r) {
+  const k = 3, full = await renderCanvas(await pdf.getPage(p.n), k);
+  await paint(full, objs.filter(o => o.page === p.n), k);
+  const c = document.createElement('canvas'); c.width = Math.round(r.w * k); c.height = Math.round(r.h * k);
+  c.getContext('2d').drawImage(full, r.x * k, r.y * k, r.w * k, r.h * k, 0, 0, c.width, c.height);
+  clip = { src: c.toDataURL('image/png'), w: r.w, h: r.h };
+  try { c.toBlob(b => navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]).catch(() => {})); } catch {}
+  setTool('select');
+  $('#hint').textContent = 'Zona copiada. Pulsa Ctrl+V para pegarla.';
+}
+
+function visiblePage() {
+  const mid = innerHeight / 2;
+  return pages.reduce((best, p) => {
+    const r = p.el.getBoundingClientRect(), d = r.top > mid ? r.top - mid : r.bottom < mid ? mid - r.bottom : 0;
+    return !best || d < best.d ? { p, d } : best;
+  }, null).p;
+}
+function addImage(src, w, h) {
+  const p = visiblePage(), box = p.el.getBoundingClientRect();
+  const k = Math.min(1, p.w * 0.6 / w, p.h * 0.6 / h); w *= k; h *= k;
+  const y = Math.min(p.h - h, Math.max(0, (innerHeight / 2 - box.top) / zoom - h / 2));
+  snapshot();
+  const o = { id: nextId++, page: p.n, type: 'img', src, x: (p.w - w) / 2, y, w, h };
+  objs.push(o); setTool('select'); select(o);
+}
+const readURL = f => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = bad; r.readAsDataURL(f); });
+async function addFile(f) {
+  if (!pdf) return alert('Primero abre un PDF.');
+  const src = await readURL(f), i = await loadImage(src);
+  addImage(src, i.width * 0.75, i.height * 0.75);
+}
+
+// Quita el fondo claro y recorta los márgenes de una firma.
+function cleanSignature(img) {
+  const c = document.createElement('canvas');
+  const k = Math.min(1, 1600 / img.width); c.width = img.width * k; c.height = img.height * k;
+  const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, c.width, c.height);
+  const data = ctx.getImageData(0, 0, c.width, c.height), d = data.data;
+  let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let i = 0; i < d.length; i += 4) {
+    const light = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+    d[i + 3] = Math.round(d[i + 3] * Math.min(1, Math.max(0, (205 - light) / 60)));
+    if (d[i + 3] > 40) {
+      const x = (i / 4) % c.width, y = Math.floor(i / 4 / c.width);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+  }
+  if (x1 < 0) return null;
+  ctx.putImageData(data, 0, 0);
+  const out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+  out.getContext('2d').drawImage(c, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
+}
+function useSignature(img) {
+  const c = cleanSignature(img);
+  if (!c) return alert('No se encontró ningún trazo.');
+  $('#sigBox').close();
+  const k = Math.min(160 / c.width, 70 / c.height);
+  addImage(c.toDataURL('image/png'), c.width * k, c.height * k);
+}
+
+// Las páginas modificadas se guardan como imagen: así el texto y las fotos
+// tapados (datos de otro cliente) no quedan escondidos dentro del archivo.
+async function buildPdf() {
+  const { PDFDocument } = PDFLib;
+  const out = await PDFDocument.create();
+  let source = null;
+  try { source = await PDFDocument.load(bytes); } catch {}
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const list = objs.filter(o => o.page === n);
+    if (!list.length && source) { const [copy] = await out.copyPages(source, [n - 1]); out.addPage(copy); continue; }
+    const page = await pdf.getPage(n), vp = page.getViewport({ scale: 1 });
+    const k = Math.min(3, 4000 / Math.max(vp.width, vp.height));
+    const canvas = await renderCanvas(page, k);
+    await paint(canvas, list, k);
+    const png = canvas.toDataURL('image/png');
+    const img = png.length < 6e6 ? await out.embedPng(png) : await out.embedJpg(canvas.toDataURL('image/jpeg', 0.95));
+    out.addPage([vp.width, vp.height]).drawImage(img, { x: 0, y: 0, width: vp.width, height: vp.height });
+  }
+  return out.save();
+}
+async function save() {
+  document.activeElement.blur();
+  const b = $('#save'), label = b.querySelector('span'); b.disabled = true; label.textContent = 'Guardando…';
+  try {
+    const suggested = name.replace(/\.pdf$/i, '') + ' - copia.pdf';
+    let handle = null;
+    // Ventana «Guardar como»: se elige nombre y carpeta; el original no se toca.
+    if (window.showSaveFilePicker) {
+      try { handle = await showSaveFilePicker({ suggestedName: suggested, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] }); }
+      catch (e) { if (e.name !== 'AbortError') throw e; b.disabled = false; label.textContent = 'Guardar copia'; return; }
+    }
+    const blob = new Blob([await buildPdf()], { type: 'application/pdf' });
+    if (handle) { const w = await handle.createWritable(); await w.write(blob); await w.close(); }
+    else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = suggested; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    }
+    dirty = false; if (current) current.dirty = false;
+    $('#hint').textContent = 'Copia guardada: ' + (handle ? handle.name : suggested);
+  } catch (e) { alert('No se pudo guardar: ' + e.message); }
+  b.disabled = false; label.textContent = 'Guardar copia';
+}
+
+// Imprime el documento tal como se ve, con todos los cambios.
+let printing = false;
+async function printDoc() {
+  if (!pdf) return alert('Primero abre un PDF.');
+  if (printing) return;
+  printing = true; document.activeElement.blur();
+  const area = $('#printArea'); area.textContent = '';
+  try {
+    $('#hint').textContent = 'Preparando la impresión…';
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const page = await pdf.getPage(n), vp = page.getViewport({ scale: 1 });
+      const k = Math.min(2.5, 3000 / Math.max(vp.width, vp.height));
+      const canvas = await renderCanvas(page, k);
+      await paint(canvas, objs.filter(o => o.page === n), k);
+      const img = new Image(); img.src = canvas.toDataURL('image/png');
+      await img.decode(); area.append(img);
+    }
+    $('#hint').textContent = 'Elige la impresora en la ventana de impresión.';
+    print();
+  } catch (e) { alert('No se pudo imprimir: ' + e.message); }
+  printing = false;
+}
+addEventListener('afterprint', () => $('#printArea').textContent = '');
+
+function change(prop, value) {
+  if (sel && sel.type === 'text') { snapshot(); sel[prop] = value; draw(); }
+}
+function remove() { if (sel) { snapshot(); objs = objs.filter(o => o !== sel); sel = null; draw(); } }
+function undo() {
+  if (!history.length || busy) return;
+  const state = history.pop();
+  if (typeof state !== 'string') return restorePages(state);
+  objs = JSON.parse(state); sel = null; draw();
+}
+
+$('#openBig').onclick = () => $('#filePdf').click();
+$('#open').onclick = () => $('#filePdf').click();
+$('#save').onclick = save;
+$('#filePdf').onchange = e => { const files = [...e.target.files]; e.target.value = ''; load(...files); };
+$('#addImg').onclick = () => pdf ? $('#fileImg').click() : alert('Primero abre un PDF.');
+$('#fileImg').onchange = e => { if (e.target.files[0]) addFile(e.target.files[0]); e.target.value = ''; };
+document.querySelectorAll('button[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+$('#size').onchange = e => change('size', +e.target.value || 12);
+$('#font').onchange = e => { if (sel) sel.orig = null; change('font', e.target.value); };
+$('#color').onchange = e => change('color', e.target.value);
+$('#bold').onclick = () => { if (!sel) return; sel.orig = null; change('bold', !sel.bold); select(sel); };
+$('#del').onclick = remove;
+$('#print').onclick = printDoc;
+$('#ocr').onclick = () => { if (!pdf) return alert('Primero abre un PDF.'); const p = visiblePage(); setTool('edit'); recognize(p); };
+$('#undo').onclick = undo;
+for (const [id, f] of [['#zoomIn', 1.2], ['#zoomOut', 1 / 1.2]]) $(id).onclick = async () => {
+  if (!pdf) return;
+  zoom = Math.min(3, Math.max(0.5, zoom * f));
+  await render();
+};
+
+const pad = $('#pad'), pctx = pad.getContext('2d');
+pad.onpointerdown = e => {
+  const at = ev => { const r = pad.getBoundingClientRect(); return [(ev.clientX - r.left) * pad.width / r.width, (ev.clientY - r.top) * pad.height / r.height]; };
+  pctx.lineWidth = 3; pctx.lineCap = pctx.lineJoin = 'round'; pctx.strokeStyle = '#10206b';
+  pctx.beginPath(); pctx.moveTo(...at(e));
+  drag(ev => { pctx.lineTo(...at(ev)); pctx.stroke(); }, () => {});
+};
+const clearPad = () => pctx.clearRect(0, 0, pad.width, pad.height);
+$('#sign').onclick = () => { if (!pdf) return alert('Primero abre un PDF.'); clearPad(); $('#sigBox').showModal(); };
+$('#sigClear').onclick = clearPad;
+$('#sigClose').onclick = () => $('#sigBox').close();
+$('#sigUse').onclick = () => useSignature(pad);
+$('#sigLoad').onclick = () => $('#fileSig').click();
+$('#fileSig').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (f) useSignature(await loadImage(await readURL(f)));
+};
+
+addEventListener('paste', e => {
+  if (e.target.isContentEditable || e.target.tagName === 'INPUT' || !pdf) return;
+  const item = [...e.clipboardData.items].find(i => i.type.startsWith('image/'));
+  e.preventDefault();
+  if (clip) return addImage(clip.src, clip.w, clip.h);
+  if (item) addFile(item.getAsFile());
+});
+// Si copias algo fuera del editor, se usa el portapapeles de Windows.
+addEventListener('blur', () => clip = null);
+addEventListener('keydown', e => {
+  if (e.target.isContentEditable) { if (e.key === 'Escape') e.target.blur(); return; }
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'Delete' || e.key === 'Backspace') remove();
+  if (e.ctrlKey && e.key.toLowerCase() === 'p') { e.preventDefault(); printDoc(); }
+  if (e.ctrlKey && e.key.toLowerCase() === 's') { e.preventDefault(); if (pdf) save(); }
+  if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
+});
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => {
+  e.preventDefault();
+  const files = [...e.dataTransfer.files], isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+  if (files.some(isPdf)) load(...files.filter(isPdf));
+  else if (files[0] && files[0].type.startsWith('image/')) addFile(files[0]);
+});
+addEventListener('beforeunload', e => { if (dirty || docs.some(d => d !== current && d.dirty)) e.preventDefault(); });
+setTool('select');
+</script>
+<script>/*FUNCIONES*/</script>
+</body>
+</html>

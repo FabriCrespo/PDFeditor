@@ -1,0 +1,30 @@
+<!-- Animación de arranque: se cierra sola o con un clic o tecla. -->
+<div id="boot" aria-hidden="true">
+  <style>
+  #boot{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#121315;color:#ecebe6;font-family:Bahnschrift,"Segoe UI",sans-serif;cursor:pointer;animation:boot-out .45s 2.3s cubic-bezier(.7,0,.3,1) forwards}
+  #boot .box{width:min(420px,80vw)}
+  #boot .kanji{display:flex;justify-content:space-between;font:700 64px Bahnschrift,"Segoe UI",sans-serif;line-height:1.2}
+  #boot .kanji b{opacity:0;animation:boot-in .01s forwards}
+  #boot .name{display:flex;justify-content:space-between;align-items:baseline;margin:6px 0 16px;font-size:20px;letter-spacing:1px}
+  #boot .name span{font:12px Consolas,monospace;color:#a3a39d}
+  #boot .bar-load{height:10px;background:repeating-linear-gradient(90deg,#2d2f33 0 12px,transparent 12px 15px);position:relative}
+  #boot .bar-load::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,#ff5b14 0 12px,transparent 12px 15px);animation:boot-load 1.7s .35s steps(28) both}
+  #boot .log{height:18px;margin-top:12px;font:12px Consolas,"MS Gothic",monospace;color:#b9f2c8;position:relative}
+  #boot .log i{position:absolute;left:0;font-style:normal;opacity:0;animation:boot-line .6s steps(1) forwards}
+  #boot .line{position:absolute;left:0;right:0;top:0;height:2px;background:#ff5b14;animation:boot-sweep .8s ease-in-out both}
+  @keyframes boot-in{to{opacity:1}}
+  @keyframes boot-load{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+  @keyframes boot-line{0%,99%{opacity:1}100%{opacity:0}}
+  @keyframes boot-sweep{from{top:0}99%{opacity:1}to{top:100%;opacity:0}}
+  @keyframes boot-out{to{clip-path:inset(50% 0 50% 0);visibility:hidden}}
+  @media print{#boot{display:none}}
+  @media (prefers-reduced-motion:reduce){#boot{display:none}}
+  </style>
+  <div class="line"></div>
+  <div class="box">
+    <div class="kanji"><b style="animation-delay:.25s">E</b><b style="animation-delay:.32s">D</b><b style="animation-delay:.39s">I</b><b style="animation-delay:.46s">T</b><b style="animation-delay:.53s">O</b><b style="animation-delay:.6s">R</b></div>
+    <div class="name">PDF<span>v1.1</span></div>
+    <div class="bar-load"></div>
+    <div class="log"><i style="animation-delay:.3s">Encendiendo</i><i style="animation-delay:.9s">Cargando herramientas</i><i style="animation-delay:1.5s;animation-duration:9s">Listo</i></div>
+  </div>
+</div>

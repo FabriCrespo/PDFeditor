@@ -1,0 +1,8 @@
+node_modules/
+app/dist/
+app/index.html
+datos-*/
+*.log
+# copias de respaldo locales
+editor.antes-*
+tema.azul.*
